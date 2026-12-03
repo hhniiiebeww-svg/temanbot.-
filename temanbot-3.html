@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#6c63ff">
+<title>TemanBot</title>
+<style>
+:root{--primary:#6c63ff;--bg:#f4f5fb;--card:#fff;--text:#202236;--muted:#85879b;--line:#e9eaf2}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);height:100dvh}
+.app{max-width:760px;height:100dvh;margin:auto;background:var(--card);display:flex;flex-direction:column;box-shadow:0 0 35px #20223612}
+header{background:linear-gradient(135deg,#6c63ff,#928bff);color:white;padding:17px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 3px 12px #6c63ff30}
+.avatar{width:43px;height:43px;border-radius:15px;background:#ffffff2b;display:grid;place-items:center;font-size:23px}
+.headtxt{flex:1}header h1{font-size:18px;margin:0;font-weight:750}header p{font-size:12px;margin:3px 0 0;color:#eeedff}
+.status{width:8px;height:8px;background:#63f3ad;border-radius:50%;display:inline-block;margin-right:5px}
+.iconbtn{border:0;background:#ffffff24;color:white;border-radius:12px;padding:10px;font-size:18px;cursor:pointer}
+.chat{flex:1;overflow-y:auto;padding:20px 15px 14px;background:radial-gradient(circle at top right,#f1efff 0,transparent 34%),#fafaff}
+.welcome{text-align:center;margin:22px auto 25px;max-width:340px}.welcome .big{font-size:42px}.welcome h2{font-size:19px;margin:7px 0}.welcome p{font-size:13px;color:var(--muted);line-height:1.5;margin:0}
+.suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+.suggestions button{border:1px solid #e3e0ff;background:white;color:#5d55db;border-radius:18px;padding:9px 12px;font-size:12px;cursor:pointer}
+.msgrow{display:flex;margin:12px 0;gap:8px;align-items:flex-end}.msgrow.user{justify-content:flex-end}
+.mini{width:27px;height:27px;border-radius:10px;background:#eeeaff;display:grid;place-items:center;flex-shrink:0;font-size:14px}
+.bubble{max-width:82%;padding:11px 14px;border-radius:17px;background:white;border:1px solid var(--line);font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.user .bubble{background:var(--primary);color:white;border-color:var(--primary);border-bottom-right-radius:5px}
+.bot .bubble{border-bottom-left-radius:5px}
+.time{font-size:10px;color:var(--muted);margin:4px 3px 0}
+.typing{display:flex;gap:4px;padding:14px}.typing i{width:6px;height:6px;background:#999;border-radius:50%;animation:b 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}@keyframes b{50%{transform:translateY(-4px);opacity:.5}}
+.composer{padding:12px 13px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:9px;background:white}
+#message{flex:1;min-width:0;border:1px solid var(--line);background:#f7f7fc;border-radius:22px;padding:12px 15px;font:inherit;font-size:14px;outline:none;resize:none;max-height:110px}
+#message:focus{border-color:#aaa4ff;background:white}
+#send{width:47px;height:47px;border:0;border-radius:16px;background:var(--primary);color:white;font-size:19px;cursor:pointer}
+#send:disabled{opacity:.5}.foot{text-align:center;font-size:10px;color:#a0a1b1;padding:0 8px 7px;background:white}
+@media(min-width:761px){body{padding:18px}.app{height:calc(100dvh - 36px);border-radius:22px;overflow:hidden}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="avatar">🤖</div>
+ <div class="headtxt"><h1>TemanBot</h1><p><span class="status"></span>Siap menemanimu ngobrol</p></div>
+ <button class="iconbtn" id="clear" title="Hapus percakapan" aria-label="Hapus percakapan">↻</button>
+</header>
+<main class="chat" id="chat" aria-live="polite">
+ <section class="welcome" id="welcome">
+  <div class="big">💬</div><h2>Halo! Aku TemanBot 👋</h2>
+  <p>Senang bertemu denganmu. Tanyakan sesuatu atau pilih salah satu ide percakapan di bawah ini.</p>
+  <div class="suggestions">
+   <button>Hai, apa kabar?</button><button>Bantu aku belajar</button><button>Beri aku motivasi</button><button>Ceritakan lelucon</button>
+  </div>
+ </section>
+</main>
+<div class="composer">
+ <textarea id="message" rows="1" placeholder="Tulis pesan..." aria-label="Tulis pesan"></textarea>
+ <button id="send" aria-label="Kirim pesan">➤</button>
+</div>
+<div class="foot">TemanBot • Chatbot demo offline</div>
+</div>
+<script>
+const chat=document.getElementById('chat'), input=document.getElementById('message'), send=document.getElementById('send');
+const welcome=document.getElementById('welcome');
+let history=[];
+try{history=JSON.parse(localStorage.getItem('temanbot_history')||'[]')}catch(e){history=[]}
+function timeNow(){return new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
+function addMessage(text,who,save=true){
+ if(welcome) welcome.remove();
+ const row=document.createElement('div');row.className='msgrow '+who;
+ if(who==='bot'){const mini=document.createElement('div');mini.className='mini';mini.textContent='🤖';row.appendChild(mini)}
+ const wrap=document.createElement('div');const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;
+ const time=document.createElement('div');time.className='time';time.textContent=timeNow();wrap.append(bubble,time);row.appendChild(wrap);chat.appendChild(row);chat.scrollTop=chat.scrollHeight;
+ if(save){history.push({text,who});history=history.slice(-100);localStorage.setItem('temanbot_history',JSON.stringify(history))}
+}
+function reply(message){
+ const m=message.toLowerCase();
+ if(/\b(hai|halo|hello|hi|pagi|siang|sore|malam)\b/.test(m))return 'Halo juga! 😊 Apa kabar hari ini? Ada yang bisa aku bantu?';
+ if(m.includes('kabar'))return 'Aku baik dan siap menemanimu ngobrol! Kamu sendiri bagaimana?';
+ if(m.includes('belajar')||m.includes('pelajaran')||m.includes('sekolah')||m.includes('tugas'))return 'Tentu, aku bisa bantu belajar! 📚 Kirim soal atau sebutkan mata pelajarannya, kelas, dan bagian yang ingin kamu pahami.';
+ if(m.includes('motivasi')||m.includes('semangat'))return 'Kamu tidak harus sempurna untuk bisa berhasil. Cukup terus melangkah sedikit demi sedikit. Kamu pasti bisa! 💜';
+ if(m.includes('lelucon')||m.includes('lucu')||m.includes('joke'))return 'Kenapa buku matematika terlihat sedih? Karena punya banyak masalah! 😄';
+ if(m.includes('terima kasih')||m.includes('makasih'))return 'Sama-sama! 💜 Senang bisa membantu.';
+ if(m.includes('siapa')&&m.includes('kamu'))return 'Aku TemanBot, chatbot sederhana yang siap menemanimu. 🤖';
+ if(m.includes('nama'))return 'Namaku TemanBot! Kalau boleh tahu, siapa namamu? 😊';
+ if(m.includes('cuaca'))return 'Aku belum terhubung ke layanan cuaca, jadi belum bisa melihat cuaca terkini. Coba cek aplikasi cuaca di HP-mu ya.';
+ if(m.includes('jam')||m.includes('waktu'))return 'Sekarang pukul '+timeNow()+' menurut perangkatmu. ⏰';
+ if(m.includes('html'))return 'HTML adalah bahasa markup untuk menyusun halaman web. Mau belajar membuat halaman HTML sederhana? 💻';
+ return 'Terima kasih sudah mengirim pesan! 😊 Aku masih chatbot demo offline, jadi jawabanku terbatas. Coba tanyakan tentang belajar, motivasi, atau minta lelucon. Untuk jawaban AI sungguhan, aplikasi ini perlu dihubungkan ke layanan AI melalui backend/API.';
+}
+function showTyping(){const row=document.createElement('div');row.className='msgrow bot';row.id='typing';row.innerHTML='<div class="mini">🤖</div><div class="bubble typing"><i></i><i></i><i></i></div>';chat.appendChild(row);chat.scrollTop=chat.scrollHeight}
+function submit(){
+ const text=input.value.trim();if(!text)return;
+ addMessage(text,'user');input.value='';input.style.height='auto';send.disabled=true;showTyping();
+ setTimeout(()=>{document.getElementById('typing')?.remove();addMessage(reply(text),'bot');send.disabled=false;input.focus()},650);
+}
+send.addEventListener('click',submit);
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit()}});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,110)+'px'});
+document.querySelectorAll('.suggestions button').forEach(b=>b.addEventListener('click',()=>{input.value=b.textContent;submit()}));
+document.getElementById('clear').addEventListener('click',()=>{if(confirm('Hapus semua riwayat chat?')){history=[];localStorage.removeItem('temanbot_history');chat.innerHTML='';chat.appendChild(welcomeTemplate())}});
+function welcomeTemplate(){const s=document.createElement('section');s.className='welcome';s.innerHTML='<div class="big">💬</div><h2>Halo! Aku TemanBot 👋</h2><p>Senang bertemu denganmu. Tanyakan sesuatu atau pilih salah satu ide percakapan di bawah ini.</p><div class="suggestions"><button>Hai, apa kabar?</button><button>Bantu aku belajar</button><button>Beri aku motivasi</button><button>Ceritakan lelucon</button></div>';s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{input.value=b.textContent;submit()}));return s}
+if(history.length){welcome.remove();history.forEach(x=>addMessage(x.text,x.who,false))}
+</script>
+</body>
+</html>
